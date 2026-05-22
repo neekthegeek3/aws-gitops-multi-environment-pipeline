@@ -1,0 +1,4 @@
+bucket         = "dom-state-terraform-bucket-qa-v1"
+key            = "qa/state/terraform.tfstate"
+region         = "us-west-1"
+use_lockfile = true
