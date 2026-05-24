@@ -1,0 +1,112 @@
+image:
+    name: registry.gitlab.com/gitlab-org/gitlab-build-images:terraform
+    entrypoint:
+    - '/usr/bin/env'
+    - 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+
+variables:
+    AWS_ACCESS_KEY_ID: ${MY_AWS_ACCESS_KEY}
+    AWS_SECRET_ACCESS_KEY: ${MY_AWS_SECRET_KEY}
+    AWS_DEFAULT_REGION: "us-west-1"
+
+before_script:
+    - terraform --version
+
+stages:
+    - validate
+    - plan
+    - apply
+    - destroy
+
+validate:
+    stage: validate
+    script:
+        - terraform init -backend=false
+        - terraform validate
+
+plan_dev:
+    stage: plan
+    script:
+        - terraform init -backend-config="backend/dev.tfbackend"
+        - terraform plan -var-file="variables/dev.tfvars" -out="planfile-dev"
+    artifacts:
+        paths:
+            - planfile-dev
+
+plan_prod:
+    stage: plan
+    script:
+        - terraform init -backend-config="backend/prod.tfbackend"
+        - terraform plan -var-file="variables/prod.tfvars" -out="planfile-prod"
+    artifacts:
+        paths:
+            - planfile-prod
+
+plan_qa:
+    stage: plan
+    script:
+        - terraform init -backend-config="backend/qa.tfbackend"
+        - terraform plan -var-file="variables/qa.tfvars" -out="planfile-qa"
+    artifacts:
+        paths:
+            - planfile-qa
+
+apply_dev:
+    stage: apply
+    dependencies:
+        - plan_dev
+    rules:
+        - if: $CI_COMMIT_BRANCH != "main"
+          when: manual
+    script:
+        - terraform init -backend-config="backend/dev.tfbackend"
+        - terraform apply -input=false "planfile-dev"
+
+apply_prod:
+    stage: apply
+    dependencies:
+        - plan_prod
+    rules:
+        - if: $CI_COMMIT_BRANCH == "main"
+          when: manual
+    script:
+        - terraform init -backend-config="backend/prod.tfbackend"
+        - terraform apply -input=false "planfile-prod"
+     
+apply_qa:
+    stage: apply
+    dependencies:
+        - plan_qa
+    rules:
+        - if: $CI_COMMIT_BRANCH == "main"
+          when: manual
+    script:
+        - terraform init -backend-config="backend/qa.tfbackend"
+        - terraform apply -input=false "planfile-qa"
+
+destroy_dev:
+    stage: destroy
+    rules:
+        - if: $CI_COMMIT_BRANCH != "main"
+          when: manual
+    script:
+        - terraform init -backend-config="backend/dev.tfbackend"
+        - terraform destroy -var-file="variables/dev.tfvars" -auto-approve 
+
+destroy_prod:
+    stage: destroy
+    rules:
+        - if: $CI_COMMIT_BRANCH == "main"
+          when: manual
+    script:
+        - terraform init -backend-config="backend/prod.tfbackend"
+        - terraform destroy -var-file="variables/prod.tfvars" -auto-approve 
+       
+destroy_qa:
+    stage: destroy
+    rules:
+        - if: $CI_COMMIT_BRANCH == "main"
+          when: manual
+    script:
+        - terraform init -backend-config="backend/qa.tfbackend"
+        - terraform destroy -var-file="variables/qa.tfvars" -auto-approve 
