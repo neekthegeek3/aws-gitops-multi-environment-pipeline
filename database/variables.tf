@@ -13,3 +13,8 @@ variable "project_name" {
     type = string
     description = "The name of the project, used for tagging and resource naming"
 }
+
+variable "environment" {
+    type = string
+    description = "The environment for which to create resources (e.g., dev, staging, prod)"
+}

@@ -1,5 +1,5 @@
 resource "aws_dynamodb_table" "backend" {
-    name = "backend"
+    name = "${var.environment}-backend"
     billing_mode = "PAY_PER_REQUEST"
     hash_key = "LockID"
 
